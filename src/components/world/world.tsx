@@ -29,6 +29,7 @@ export function World({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const minimapRef = useRef<HTMLCanvasElement>(null);
+  const resumeRef = useRef<HTMLButtonElement>(null);
   const engineRef = useRef<Engine | null>(null);
   const phaseRef = useRef<Phase>("loading");
 
@@ -101,7 +102,11 @@ export function World({
 
     const onLockChange = () => {
       const locked = document.pointerLockElement === canvas;
-      if (!locked && phaseRef.current === "playing" && !window.matchMedia("(pointer: coarse)").matches) {
+      if (
+        !locked &&
+        phaseRef.current === "playing" &&
+        !window.matchMedia("(pointer: coarse)").matches
+      ) {
         engineRef.current?.stop();
         setPhase("paused");
       }
@@ -144,6 +149,22 @@ export function World({
     setPhase("paused");
   }, [setPhase]);
 
+  useEffect(() => {
+    if (phase === "paused") resumeRef.current?.focus();
+    if (phase !== "playing") return;
+    canvasRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !document.querySelector('[role="dialog"]')
+      )
+        pause();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phase, pause]);
+
   const interact = useCallback(() => {
     engineRef.current?.interact();
   }, []);
@@ -152,6 +173,7 @@ export function World({
     <div className="fixed inset-0 select-none overflow-hidden bg-(--bg)">
       <canvas
         ref={canvasRef}
+        tabIndex={-1}
         onClick={() => {
           // Grab pointer lock on the first click after an auto-entered
           // (/play) session, or whenever the lock was lost without pausing.
@@ -170,7 +192,7 @@ export function World({
             // Pointer lock unavailable — keyboard walking still works.
           }
         }}
-        className="h-full w-full touch-none"
+        className="h-full w-full touch-none outline-none"
         aria-label="A walkable 3D gallery of Yusuke Hakamaya's work"
       />
 
@@ -184,99 +206,95 @@ export function World({
         }}
       />
 
-      {/* Minimap + renderer badge. Always mounted so the engine can bind
-          the canvas at startup; only shown while walking. */}
+      {/* Keep the map mounted for the engine, even behind the ticket. */}
       <div
-        className={`absolute right-4 top-4 flex flex-col items-end gap-2 ${
-          phase === "playing" ? "" : "pointer-events-none invisible"
-        }`}
+        className={
+          phase === "playing"
+            ? "absolute inset-x-4 top-4 flex items-start justify-between"
+            : "invisible absolute"
+        }
       >
-        <div className="glass p-1.5">
-          <canvas ref={minimapRef} className="block h-auto w-36" />
-        </div>
-        {stats && (
-          <p className="eyebrow text-right">
-            {stats.renderer} · WASM · {stats.fps} fps
-          </p>
-        )}
         <button
           type="button"
           onClick={pause}
-          tabIndex={phase === "playing" ? 0 : -1}
-          className="glass eyebrow cursor-pointer px-3 py-1.5 transition-colors hover:text-(--color-accent)"
+          onKeyDown={(e) => e.stopPropagation()}
+          className="glass min-h-11 cursor-pointer px-4 text-sm hover:text-(--color-accent)"
         >
-          Menu (Esc)
+          II　Menu{!touch && " · Esc"}
         </button>
+        <div className="glass pointer-events-none p-1">
+          <canvas
+            ref={minimapRef}
+            aria-label="Gallery map, north up"
+            className="block h-auto w-24 sm:w-32 [@media(max-height:480px)]:w-20"
+          />
+        </div>
       </div>
 
-      {/* ------------------------------------------------ HUD (playing) */}
       {phase === "playing" && (
         <>
-          {/* Crosshair */}
           <div
             aria-hidden
             className="pointer-events-none absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-(--bg) bg-(--fg)/80"
           />
 
-          {/* Masthead */}
-          <div className="pointer-events-none absolute left-4 top-4">
-            <p className="eyebrow">{site.handle}.me — Interactive Edition</p>
-          </div>
-
-          {/* Controls hint */}
-          {!touch && (
-            <p className="eyebrow pointer-events-none absolute bottom-4 left-4">
-              WASD move · Mouse look · E open
-            </p>
+          {!poi && (
+            <div className="pointer-events-none absolute inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] flex justify-center text-sm">
+              {touch ? (
+                <div className="flex w-full justify-around">
+                  <span className="glass px-3 py-2">✥ Drag to walk</span>
+                  <span className="glass px-3 py-2">↔ Swipe to turn</span>
+                </div>
+              ) : (
+                <p className="glass px-4 py-2 text-center">
+                  WASD walk · Mouse or ← → turn · E open
+                </p>
+              )}
+            </div>
           )}
 
           {/* Interaction prompt */}
-          {poi && (
-            <div className="absolute bottom-8 left-1/2 w-full max-w-md -translate-x-1/2 px-4">
-              <div className="glass px-5 py-4 text-center">
-                <p className="eyebrow mb-1">
-                  {poi.kind === "exit"
-                    ? "Doorway"
-                    : poi.kind === "info"
-                      ? "Exhibit"
-                      : "On this wall"}
-                </p>
-                <p className="text-base font-medium leading-snug">
-                  {poi.label}
-                </p>
-                {poi.sub && (
-                  <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-(--muted)">
-                    {poi.sub}
+          <div
+            role="status"
+            aria-atomic="true"
+            className="pointer-events-none absolute inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] mx-auto max-w-md"
+          >
+            {poi && (
+              <div className="glass flex items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="eyebrow">
+                    {poi.kind === "exit" ? "Doorway" : "Exhibit"}
                   </p>
-                )}
-                {poi.url &&
-                  (touch ? (
-                    <button
-                      type="button"
-                      onClick={interact}
-                      className="rule-link mt-3 inline-block cursor-pointer text-sm text-(--color-accent)"
-                    >
-                      {poi.internal ? "Step through →" : "Open ↗"}
-                    </button>
-                  ) : (
-                    <p className="mt-2 text-xs text-(--muted)">
-                      Press{" "}
-                      <kbd className="glass px-1.5 py-0.5 font-mono text-[10px]">
-                        E
-                      </kbd>{" "}
-                      {poi.internal ? "to step through" : "to open"}
+                  <p className="line-clamp-2 break-words font-medium leading-tight">
+                    {poi.label}
+                  </p>
+                  {poi.sub && (
+                    <p className="mt-1 line-clamp-3 text-xs text-(--muted) [@media(max-height:480px)]:line-clamp-1">
+                      {poi.sub}
                     </p>
-                  ))}
+                  )}
+                </div>
+                {poi.url && (
+                  <button
+                    type="button"
+                    onClick={interact}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    className="pointer-events-auto min-h-11 cursor-pointer bg-(--fg) px-3 text-sm text-(--bg)"
+                  >
+                    {!touch && "E · "}
+                    {poi.internal ? "Enter →" : "Open ↗"}
+                  </button>
+                )}
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </>
       )}
 
       {/* --------------------------------------------- Overlay screens */}
       {phase !== "playing" && (
-        <div className="absolute inset-0 flex items-center justify-center bg-(--bg)/80 p-5 backdrop-blur-[2px]">
-          <div className="glass w-full max-w-lg p-8 sm:p-10">
+        <div className="absolute inset-0 flex overflow-y-auto bg-(--bg)/65 p-4">
+          <div className="glass m-auto w-full max-w-2xl p-5 sm:p-8">
             {phase === "failed" ? (
               <>
                 <p className="eyebrow">yhakamay.me</p>
@@ -296,50 +314,62 @@ export function World({
               </>
             ) : (
               <>
-                <div className="flex items-baseline justify-between border-b border-(--rule) pb-3">
-                  <p className="eyebrow">{site.handle}.me</p>
-                  <p className="text-xs text-(--muted)">Interactive Edition</p>
+                <header className="flex items-center justify-between border-b pb-3">
+                  <p className="font-medium">{site.name}</p>
+                  <p className="eyebrow">Gallery pass</p>
+                </header>
+                <div className="my-6 grid items-center gap-5 sm:grid-cols-[1fr_14rem]">
+                  <div>
+                    <h1 className="text-4xl font-medium leading-none tracking-tight sm:text-5xl">
+                      {phase === "paused" ? (
+                        "Intermission"
+                      ) : (
+                        <>
+                          A walk through{" "}
+                          <em className="text-(--color-accent)">my work.</em>
+                        </>
+                      )}
+                    </h1>
+                    <p className="mt-3 text-base leading-snug text-(--muted)">
+                      {phase === "paused"
+                        ? "Resume from where you stopped."
+                        : "Explore my projects, writing and life in a 3D gallery built from my 42 Tokyo raycaster."}{" "}
+                      Walk up to a wall to read its label.
+                    </p>
+                  </div>
+                  <FloorGuide />
                 </div>
-                <h1 className="mt-6 text-balance text-3xl font-medium leading-tight sm:text-4xl">
-                  {phase === "paused"
-                    ? "Paused, mid-stroll."
-                    : "A portfolio you can walk through."}
-                </h1>
-                <p className="mt-4 leading-relaxed text-(--muted)">
-                  {phase === "paused"
-                    ? "The gallery waits. Pick up where you left off, or step out to the print version."
-                    : "My 42 Tokyo raycaster, cub3d, reborn as WebAssembly — every frame is ray-cast in WASM and pressed onto the page by a WebGPU halftone pass. Inside: my work, writing, and the places that made me."}
-                </p>
-
-                <div className="mt-8 flex flex-wrap items-center gap-4">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-dashed pt-5">
                   <button
+                    ref={resumeRef}
                     type="button"
                     onClick={enter}
                     disabled={phase === "loading"}
-                    className="cursor-pointer border border-(--fg) bg-(--fg) px-6 py-3 text-sm font-medium text-(--bg) transition-opacity hover:opacity-80 disabled:cursor-wait disabled:opacity-50"
+                    className="min-h-12 cursor-pointer bg-(--fg) px-5 text-(--bg) hover:opacity-80 disabled:cursor-wait disabled:opacity-60"
                   >
                     {phase === "loading"
-                      ? "Setting the type…"
+                      ? "Preparing gallery…"
                       : phase === "paused"
                         ? "Resume →"
-                        : "Enter the gallery →"}
+                        : "Enter gallery →"}
                   </button>
                   <Link
                     href="/classic"
-                    className="rule-link text-sm text-(--muted)"
+                    className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
                   >
                     Classic edition
                   </Link>
                 </div>
-
-                <div className="mt-8 border-t border-(--rule) pt-4">
-                  <p className="text-xs leading-relaxed text-(--muted)">
-                    {touch
-                      ? "Left thumb to walk · right thumb to look · tap prompts to open."
-                      : "WASD to walk · mouse to look · E to open what you face · Esc for this menu."}{" "}
-                    Gamepads welcome.
+                <p className="mt-3 text-sm leading-relaxed text-(--muted)">
+                  {touch
+                    ? "Drag on the left to walk, swipe on the right to turn. Tap Open to follow a link."
+                    : "WASD or ↑ ↓ to walk · Mouse or ← → to turn · E to open · Esc for menu"}
+                </p>
+                {phase === "paused" && stats && (
+                  <p className="mt-3 font-mono text-xs text-(--muted)">
+                    {stats.renderer} · WASM · {stats.fps} fps
                   </p>
-                </div>
+                )}
               </>
             )}
           </div>
@@ -349,6 +379,49 @@ export function World({
       {/* Virtual stick indicator (touch) */}
       {phase === "playing" && touch && <TouchStick engineRef={engineRef} />}
     </div>
+  );
+}
+
+/** Simplified plan of the north corridor and the two wings off the lobby. */
+function FloorGuide() {
+  return (
+    <svg
+      viewBox="0 0 224 158"
+      role="img"
+      aria-label="From the lobby, go west for Work, east for Writing, north for Journey and About."
+      className="mx-auto w-full max-w-56 text-(--color-accent) max-sm:h-32"
+    >
+      <path
+        d="M76 5H148V43H126V96H219V153H5V96H98V43H76Z"
+        fill="currentColor"
+        fillOpacity=".06"
+        stroke="currentColor"
+      />
+      <path d="M78 60H146V81H78Z" fill="var(--card)" />
+      <path
+        d="M80 119H144M112 119V84M112 56V40"
+        stroke="currentColor"
+        strokeDasharray="2 3"
+      />
+      <circle cx="112" cy="119" r="4" fill="currentColor" />
+      <g textAnchor="middle" fill="currentColor" fontSize="16">
+        <text x="112" y="30">
+          About
+        </text>
+        <text x="112" y="76">
+          Journey
+        </text>
+        <text x="42" y="125">
+          Work
+        </text>
+        <text x="181" y="125">
+          Writing
+        </text>
+        <text x="112" y="143" fontSize="12" letterSpacing="2">
+          LOBBY
+        </text>
+      </g>
+    </svg>
   );
 }
 
@@ -386,7 +459,13 @@ function TouchStick({
           prev.x !== j.x ||
           prev.y !== j.y ||
           prev.originX !== j.originX
-            ? { active: j.active, originX: j.originX, originY: j.originY, x: j.x, y: j.y }
+            ? {
+                active: j.active,
+                originX: j.originX,
+                originY: j.originY,
+                x: j.x,
+                y: j.y,
+              }
             : prev
         );
       }
