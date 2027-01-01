@@ -30,7 +30,7 @@ function studio() {
   }
   async function load() {
     const { scene: model } = await new GLTFLoader().loadAsync(
-      "/Airsoft-Avatar-v3.glb",
+      "/Airsoft-Avatar-v5.glb",
     );
     scene.add(model);
     if (disposed) {
@@ -124,7 +124,7 @@ export function exhibit(
   ctx.fillStyle = "#fff4da";
   ctx.font = "bold 76px monospace";
   ctx.textAlign = "center";
-  ctx.fillText("AIRSOFT  /  03", 384, 83);
+  ctx.fillText("AIRSOFT  /  05", 384, 83);
   const texture = new T.CanvasTexture(label);
   texture.colorSpace = T.SRGBColorSpace;
   const plaque = new T.Mesh(
