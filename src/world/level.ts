@@ -54,6 +54,11 @@ export const T = {
   DAWN: 45, // ..47, from the sun out to the foothills
 } as const;
 
+/** The lobby mural shares the atlas with exhibits but has no interaction. */
+export function isMinimapHighlight(cell: number): boolean {
+  return cell >= T.REPO_0 && !(cell >= T.DAWN && cell < T.DAWN + 3);
+}
+
 const LEGEND: Record<string, number> = {
   ".": 0,
   "#": T.PAPER,
