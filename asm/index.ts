@@ -134,6 +134,9 @@ function solidAt(x: f64, y: f64): bool {
 
 @inline
 function canStand(x: f64, y: f64): bool {
+  // Allow walking out if the model finishes loading around the player.
+  const distance = avatarDistanceSquared(x, y);
+  if (distance < 0.55 * 0.55 && distance < avatarDistanceSquared(posX, posY)) return false;
   const r = PLAYER_RADIUS;
   return (
     !solidAt(x - r, y - r) &&
@@ -366,3 +369,16 @@ function probeCenter(rdX: f64, rdY: f64): void {
     }
   }
 }
+
+let avatarX: f64 = -1;
+let avatarY: f64 = -1;
+function avatarDistanceSquared(x: f64, y: f64): f64 {
+  const dx = x - avatarX;
+  const dy = y - avatarY;
+  return dx * dx + dy * dy;
+}
+export function showAvatar(x: f64, y: f64): void {
+  avatarX = x;
+  avatarY = y;
+}
+export function horizonOffset(): f64 { return <f64>(<i32>pitch) / <f64>screenH; }

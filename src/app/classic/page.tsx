@@ -1,3 +1,4 @@
+import { Avatar } from "@/components/avatar";
 import type { Metadata } from "next";
 
 import { Footer } from "@/components/footer";
@@ -50,6 +51,7 @@ export default async function Classic() {
               </dl>
             </div>
           </Reveal>
+          <Avatar />
         </Section>
 
         <Section id="journey" index="02" title="Places That Made Me">
