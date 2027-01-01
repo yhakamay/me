@@ -38,9 +38,17 @@ type WasmExports = {
   playerX(): number;
   playerY(): number;
   playerAngle(): number;
+  showAvatar(x: number, y: number): void;
+  horizonOffset(): number;
   hitTexId(): number;
   hitDistance(): number;
-  update(dt: number, fwd: number, strafe: number, turn: number, dPitch: number): void;
+  update(
+    dt: number,
+    fwd: number,
+    strafe: number,
+    turn: number,
+    dPitch: number,
+  ): void;
   render(): void;
 };
 
@@ -64,6 +72,9 @@ export class Engine {
 
   private raf = 0;
   private running = false;
+  private exhibit?: ReturnType<typeof import("./avatar").exhibit>;
+  private destroyed = false;
+  private requested = false;
   private lastTime = 0;
   private startTime = 0;
   private internalW = 640;
@@ -108,12 +119,12 @@ export class Engine {
     canvas: HTMLCanvasElement,
     minimap: HTMLCanvasElement | null,
     data: WorldData,
-    callbacks: EngineCallbacks
+    callbacks: EngineCallbacks,
   ): Promise<Engine> {
     const response = await fetch("/cub3d.wasm");
     const { instance } = await WebAssembly.instantiate(
       await response.arrayBuffer(),
-      { env: { abort: () => undefined } }
+      { env: { abort: () => undefined } },
     );
     const wasm = instance.exports as unknown as WasmExports;
 
@@ -122,7 +133,7 @@ export class Engine {
 
     const mapCells = buildMapCells();
     new Uint8Array(wasm.memory.buffer, wasm.mapPtr(), MAP_W * MAP_H).set(
-      mapCells
+      mapCells,
     );
 
     const palette = readPalette();
@@ -135,7 +146,7 @@ export class Engine {
       (await createWebGPURenderer(
         canvas,
         hexTriple(palette.fg),
-        palette.dark
+        palette.dark,
       ).catch(() => null)) ?? create2DRenderer(canvas);
     if (!renderer) throw new Error("No canvas renderer available");
 
@@ -156,6 +167,19 @@ export class Engine {
   start(): void {
     if (this.running) return;
     this.running = true;
+    if (!this.requested) {
+      this.requested = true;
+      void import("./avatar")
+        .then(({ exhibit }) => {
+          if (!this.destroyed)
+            this.exhibit = exhibit(this.canvas, this.mapCells, (x, y) =>
+              this.wasm.showAvatar(x, y),
+            );
+        })
+        .catch(() => {
+          /* WebGL is optional. */
+        });
+    }
     this.input.attach(this.canvas);
     this.lastTime = performance.now();
     if (!this.startTime) this.startTime = this.lastTime;
@@ -179,6 +203,8 @@ export class Engine {
     this.stop();
     this.resizeObserver.disconnect();
     this.darkQuery.removeEventListener("change", this.onThemeChange);
+    this.destroyed = true;
+    this.exhibit?.destroy();
     this.renderer.destroy();
   }
 
@@ -208,9 +234,15 @@ export class Engine {
     const bytes = new Uint8Array(
       this.wasm.memory.buffer,
       this.wasm.framePtr(),
-      this.internalW * this.internalH * 4
+      this.internalW * this.internalH * 4,
     );
     this.renderer.draw(bytes, time);
+    this.exhibit?.draw(
+      this.wasm.playerX(),
+      this.wasm.playerY(),
+      this.wasm.playerAngle(),
+      this.wasm.horizonOffset(),
+    );
     this.drawMinimap();
 
     const hit = this.wasm.hitTexId();
@@ -226,7 +258,7 @@ export class Engine {
       this.fpsLast = time;
       this.callbacks.onStats(
         this.rendererName,
-        Math.round(this.fpsFrames / this.fpsAccum)
+        Math.round(this.fpsFrames / this.fpsAccum),
       );
       this.fpsAccum = 0;
       this.fpsFrames = 0;
@@ -244,7 +276,7 @@ export class Engine {
     // WebGPU requires bytesPerRow % 256 == 0, i.e. width % 64 == 0.
     const iw = Math.min(
       MAX_INTERNAL_W,
-      Math.max(320, Math.round((aspect * INTERNAL_H) / 64) * 64)
+      Math.max(320, Math.round((aspect * INTERNAL_H) / 64) * 64),
     );
     this.internalW = iw;
     this.internalH = INTERNAL_H;
@@ -312,7 +344,7 @@ function applyPalette(wasm: WasmExports, p: Palette): void {
   wasm.setPalette(
     packColor(p.bg),
     packColor(mixHex(p.bg, p.fg, 0.1)),
-    packColor(mixHex(p.bg, p.fg, 0.035))
+    packColor(mixHex(p.bg, p.fg, 0.035)),
   );
 }
 
@@ -320,14 +352,19 @@ function atlasBuffer(wasm: WasmExports): Uint8Array {
   return new Uint8Array(
     wasm.memory.buffer,
     wasm.texPtr(),
-    TEX_COUNT * TEX_SIZE * TEX_SIZE * 4
+    TEX_COUNT * TEX_SIZE * TEX_SIZE * 4,
   );
 }
 
 function hexTriple(hex: string): [number, number, number] {
   const h = hex.replace("#", "");
   const full =
-    h.length === 3 ? h.split("").map((c) => c + c).join("") : h.slice(0, 6);
+    h.length === 3
+      ? h
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : h.slice(0, 6);
   const n = parseInt(full, 16);
   return [(n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
 }

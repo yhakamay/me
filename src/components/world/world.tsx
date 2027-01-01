@@ -193,7 +193,7 @@ export function World({
           }
         }}
         className="h-full w-full touch-none outline-none"
-        aria-label="A walkable 3D gallery of Yusuke Hakamaya's work"
+        aria-label="A walkable 3D gallery of Yusuke Hakamaya's work and airsoft self-portrait"
       />
 
       {/* Print-style vignette on top of both render paths. */}
