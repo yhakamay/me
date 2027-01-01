@@ -22,7 +22,7 @@ const ROWS = [
   "###########..2##########",
   "##########=..=##########",
   "##########1..###########",
-  "##d#e#####J..+#####j#k##",
+  "##d#e###uvJ..xyz###j#k##",
   "a.....=..........=.....g",
   "#.....W..........R.....#",
   "b......................h",
@@ -51,6 +51,7 @@ export const T = {
   SKILLS: 34,
   SOCIAL_0: 40, // ..43
   EXIT: 44,
+  DAWN: 45, // ..47, from the sun out to the foothills
 } as const;
 
 const LEGEND: Record<string, number> = {
@@ -86,6 +87,12 @@ const LEGEND: Record<string, number> = {
   I: T.SOCIAL_0 + 2,
   Z: T.SOCIAL_0 + 3,
   E: T.EXIT,
+  // The two outer panels also flank the west side of the lobby.
+  u: T.DAWN + 1,
+  v: T.DAWN + 2,
+  x: T.DAWN,
+  y: T.DAWN + 1,
+  z: T.DAWN + 2,
 };
 
 export const MAP_W = ROWS[0].length;
