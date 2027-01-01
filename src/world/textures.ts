@@ -148,19 +148,65 @@ function rule(ctx: Ctx, p: Palette, x1: number, x2: number, y: number): void {
 
 // ------------------------------------------------------------------ painters
 
+// First Light — paint in triptych coordinates so the ridges run across
+// the wall joints. The outer pair repeats beside the Journey sign.
+function paintDawn(ctx: Ctx, p: Palette, panel: number): void {
+  ctx.translate(-panel * TEX_SIZE, 0);
+  const width = 3 * TEX_SIZE;
+  const sky = ctx.createLinearGradient(0, 0, 0, 190);
+  sky.addColorStop(0, p.dark ? "#172238" : "#a7bec7");
+  sky.addColorStop(0.64, p.card);
+  sky.addColorStop(1, p.dark ? "#924739" : "#ffbc81");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, TEX_SIZE);
+
+  ctx.fillStyle = p.dark ? "#ff995d" : "#dd4927";
+  ctx.beginPath();
+  ctx.arc(128, 116, 85, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Broad bands survive nearest-neighbour sampling from across the room.
+  const ridges = [
+    "M0 165 Q100 186 260 116 T510 102 T768 90",
+    "M0 130 C112 140 185 224 380 148 S602 88 768 157",
+    "M0 214 Q180 132 365 180 T620 166 Q706 131 768 128",
+    "M0 192 C202 241 326 155 490 189 S642 233 768 192",
+  ];
+  const colors = p.dark
+    ? ["#88574e", "#49425a", "#28304a", "#101827"]
+    : ["#ce9276", "#927579", "#46596a", "#1c2c3c"];
+  ridges.forEach((curve, i) => {
+    ctx.fillStyle = colors[i];
+    ctx.fill(new Path2D(curve + " V256 H0 Z"));
+  });
+  ctx.fillStyle = p.accent;
+  ctx.fillRect(0, 243, width, 3);
+}
+
 function paintPlain(ctx: Ctx, p: Palette): void {
-  paper(ctx, p);
+  const wash = ctx.createRadialGradient(128, 0, 12, 128, 0, 246);
+  wash.addColorStop(0, p.card);
+  wash.addColorStop(1, mixHex(p.bg, p.accent, 0.19));
+  ctx.fillStyle = wash;
+  ctx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
+  ctx.fillStyle = p.rule;
+  ctx.fillRect(0, 0, 2, TEX_SIZE);
+  ctx.fillStyle = "#1c2c3c";
+  ctx.fillRect(0, 228, TEX_SIZE, 28);
+  ctx.fillStyle = p.accent;
+  ctx.fillRect(0, 243, TEX_SIZE, 3);
 }
 
 function paintRuled(ctx: Ctx, p: Palette): void {
-  paper(ctx, p);
-  ctx.strokeStyle = p.rule;
-  ctx.lineWidth = 1;
-  for (let y = 28; y < TEX_SIZE; y += 28) {
-    ctx.beginPath();
-    ctx.moveTo(14, y + 0.5);
-    ctx.lineTo(TEX_SIZE - 14, y + 0.5);
-    ctx.stroke();
+  paintPlain(ctx, p);
+  const rib = ctx.createLinearGradient(0, 0, 32, 0);
+  rib.addColorStop(0, p.rule);
+  rib.addColorStop(0.75, p.card);
+  rib.addColorStop(1, p.muted);
+  for (let x = 0; x < TEX_SIZE; x += 32) {
+    ctx.fillStyle = rib;
+    ctx.fillRect(0, 0, 32, 228);
+    ctx.translate(32, 0);
   }
 }
 
@@ -194,24 +240,15 @@ function paintSign(
   index: string,
   word: string
 ): void {
-  paper(ctx, p);
+  ctx.fillStyle = "#1c2c3c";
+  ctx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
   ctx.textAlign = "center";
-  ctx.strokeStyle = p.fg;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(28, 78);
-  ctx.lineTo(TEX_SIZE - 28, 78);
-  ctx.moveTo(28, 178);
-  ctx.lineTo(TEX_SIZE - 28, 178);
-  ctx.stroke();
+  ctx.fillStyle = "#ff995d";
+  ctx.font = `italic 400 40px ${SERIF}`;
+  ctx.fillText(index, 128, 74);
+  ctx.fillRect(0, 243, TEX_SIZE, 3);
 
-  ctx.fillStyle = p.muted;
-  ctx.font = `600 13px ${SERIF}`;
-  ctx.letterSpacing = "4px";
-  ctx.fillText(`SECTION ${index}`, TEX_SIZE / 2, 66);
-  ctx.letterSpacing = "0px";
-
-  ctx.fillStyle = p.fg;
+  ctx.fillStyle = "#fbf9f2";
   let size = 44;
   ctx.font = `600 ${size}px ${SERIF}`;
   ctx.letterSpacing = "5px";
@@ -222,9 +259,10 @@ function paintSign(
   ctx.fillText(word, TEX_SIZE / 2, 140);
   ctx.letterSpacing = "0px";
 
-  ctx.fillStyle = p.accent;
-  ctx.font = `italic 500 15px ${SERIF}`;
-  ctx.fillText("¶", TEX_SIZE / 2, 206);
+  ctx.fillStyle = p.dark ? "#ff995d" : "#dd4927";
+  ctx.beginPath();
+  ctx.arc(128, 205, 18, Math.PI, 2 * Math.PI);
+  ctx.fill();
   ctx.textAlign = "left";
 }
 
@@ -508,6 +546,7 @@ export async function buildAtlas(
     );
   }
   for (let i = 0; i < 3; i++) {
+    painters.set(T.DAWN + i, (c) => paintDawn(c, p, i));
     painters.set(T.JOURNEY_0 + i, (c) => paintJourneyMural(c, p, data, i));
   }
   for (let i = 0; i < 4; i++) {

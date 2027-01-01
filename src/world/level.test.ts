@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildMapCells, buildPois, MAP_H, MAP_W, T, type WorldData } from "@/world/level";
+import { buildMapCells, buildPois, isMinimapHighlight, MAP_H, MAP_W, T, type WorldData } from "@/world/level";
 
 describe("buildMapCells", () => {
   it("builds a MAP_W x MAP_H grid with no unknown cells", () => {
@@ -11,6 +11,15 @@ describe("buildMapCells", () => {
   it("is stable across calls (the hand-authored ASCII map stays well-formed)", () => {
     expect(() => buildMapCells()).not.toThrow();
   });
+});
+
+it("keeps the mural neutral and highlights exhibits and the exit", () => {
+  for (const id of [T.PAPER, T.DAWN, T.DAWN + 1, T.DAWN + 2]) {
+    expect(isMinimapHighlight(id)).toBe(false);
+  }
+  for (const id of [T.REPO_0, T.ARTICLE_0, T.JOURNEY_0, T.BIO, T.SKILLS, T.SOCIAL_0, T.EXIT]) {
+    expect(isMinimapHighlight(id)).toBe(true);
+  }
 });
 
 const emptyWorld: WorldData = {

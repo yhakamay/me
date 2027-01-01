@@ -1,6 +1,7 @@
 import {
   buildMapCells,
   buildPois,
+  isMinimapHighlight,
   MAP_H,
   MAP_W,
   SPAWN,
@@ -281,8 +282,9 @@ export class Engine {
       for (let x = 0; x < MAP_W; x++) {
         const cell = this.mapCells[y * MAP_W + x];
         if (!cell) continue;
-        ctx.fillStyle = cell >= 10 ? accent : fg;
-        ctx.globalAlpha = cell >= 10 ? 0.9 : 0.55;
+        const highlight = isMinimapHighlight(cell);
+        ctx.fillStyle = highlight ? accent : fg;
+        ctx.globalAlpha = highlight ? 0.9 : 0.55;
         ctx.fillRect(x * scale, y * scale, scale - 1, scale - 1);
       }
     }
